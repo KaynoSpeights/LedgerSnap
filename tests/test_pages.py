@@ -150,7 +150,7 @@ def test_receipt_image_extraction_is_review_only(app, logged_in, monkeypatch, tm
     import routes.receipts as receipt_routes
 
     app.config["UPLOAD_FOLDER"] = str(tmp_path)
-    monkeypatch.setitem(app.config, "OPENAI_API_KEY", "test-key")
+    monkeypatch.setitem(app.config, "GEMINI_API_KEY", "test-key")
     monkeypatch.setattr(receipt_routes, "extract_receipt", lambda *args: {
         "supplier": "Paper Co", "date": "2026-11-02", "total": "18.25",
         "tax": "1.25", "category": "Supplies", "items": ["Paper"],

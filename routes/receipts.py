@@ -50,7 +50,10 @@ def upload():
         session["pending_receipt"] = stored
         session["pending_receipt_business_id"] = current_user.business.id
         try:
-            extracted = extract_receipt(path, extension, current_app.config.get("OPENAI_API_KEY"), current_app.config["OPENAI_MODEL"])
+            extracted = extract_receipt(
+                path, extension, current_app.config.get("GEMINI_API_KEY"),
+                current_app.config.get("GEMINI_MODEL", "gemini-3.8-flash"),
+            )
             error = None
         except RuntimeError as exc:
             extracted, error = {}, str(exc)

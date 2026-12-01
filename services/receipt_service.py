@@ -1,8 +1,7 @@
-import base64
 import json
-import os
 from decimal import Decimal, InvalidOperation
 
+from services.gemini_service import generate_text, parse_json_response
 
 ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "webp", "pdf"}
 
@@ -28,27 +27,25 @@ def validate_receipt(file):
 
 def extract_receipt(file_path, extension, api_key, model):
     if not api_key:
-        raise RuntimeError("AI receipt extraction is unavailable: configure OPENAI_API_KEY.")
+        raise RuntimeError("AI receipt extraction is unavailable: configure GEMINI_API_KEY.")
     if extension == "pdf":
         raise RuntimeError("PDFs are securely stored, but AI extraction currently supports receipt images only.")
     try:
-        from openai import OpenAI
+        from google.genai import types
+
         mime = "image/jpeg" if extension in ("jpg", "jpeg") else "image/" + extension
         with open(file_path, "rb") as stream:
-            encoded = base64.b64encode(stream.read()).decode("ascii")
-        response = OpenAI(api_key=api_key).chat.completions.create(
-            model=model,
-            response_format={"type": "json_object"},
-            messages=[{
-                "role": "user",
-                "content": [
-                    {"type": "text", "text": 'Extract receipt fields as JSON: supplier, date (YYYY-MM-DD), total, tax, category, items (array). Use null for unknowns; do not infer missing numbers.'},
-                    {"type": "image_url", "image_url": {"url": "data:" + mime + ";base64," + encoded}},
-                ],
-            }],
-            max_tokens=700,
+            image_data = stream.read()
+        response_text = generate_text(
+            model,
+            [
+                'Extract receipt fields as a JSON object: supplier, date (YYYY-MM-DD), total, tax, category, '
+                'items (array). Use null for unknown fields; do not infer missing numbers. Return only JSON.',
+                types.Part.from_bytes(data=image_data, mime_type=mime),
+            ],
+            "receipt extraction",
         )
-        data = json.loads(response.choices[0].message.content or "{}")
+        data = parse_json_response(response_text)
         if not isinstance(data, dict):
             raise ValueError("Receipt data must be a JSON object.")
         if data.get("items") is None:

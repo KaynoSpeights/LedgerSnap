@@ -53,7 +53,7 @@ def ask():
         db.session.add(AIMessage(conversation_id=conversation.id, role="user", content=question))
     try:
         context = financial_context(current_user.business.id)
-        answer = answer_question(question, context, current_app_key(), current_model(), history=history)
+        answer = answer_question(question, context, current_api_key(), current_model(), history=history)
         if conversation and not is_demo:
             db.session.add(AIMessage(conversation_id=conversation.id, role="assistant", content=answer))
             db.session.commit()
@@ -83,17 +83,17 @@ def ask():
 def interpret():
     text = request.form.get("text", "").strip()
     try:
-        result = interpret_transaction(text, current_app_key(), current_model())
+        result = interpret_transaction(text, current_api_key(), current_model())
         return jsonify({"ok": True, "transaction": result})
     except RuntimeError as exc:
         return jsonify({"ok": False, "error": str(exc)}), 503
 
 
-def current_app_key():
+def current_api_key():
     from flask import current_app
-    return current_app.config.get("OPENAI_API_KEY")
+    return current_app.config.get("GEMINI_API_KEY")
 
 
 def current_model():
     from flask import current_app
-    return current_app.config.get("OPENAI_MODEL", "gpt-4o-mini")
+    return current_app.config.get("GEMINI_MODEL", "gemini-3.8-flash")

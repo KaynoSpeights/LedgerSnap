@@ -3,6 +3,7 @@ import re
 from decimal import Decimal, InvalidOperation
 
 from services.financial_service import budget_status, month_bounds, totals
+from services.gemini_service import generate_text, parse_json_response
 from models import InventoryItem, Transaction
 
 _SPELLED_NUMBER_AMOUNT = re.compile(
@@ -59,42 +60,37 @@ def financial_context(business_id):
 
 def answer_question(question, context, api_key, model, history=None):
     if not api_key:
-        raise RuntimeError("The AI assistant is unavailable until OPENAI_API_KEY is configured.")
-    try:
-        from openai import OpenAI
-        messages = [
-            {"role": "system", "content": "You are LedgerSnap's financial assistant. Answer from the supplied business data only. Never invent or estimate figures. If a requested figure is absent, say it is not available in the records. When stating a number, use digits and an exact figure from the financial data; do not spell out numbers or invent percentages. The data is JSON: " + json.dumps(context)},
-        ]
-        for message in (history or [])[-10:]:
-            if message.get("role") in ("user", "assistant") and isinstance(message.get("content"), str):
-                messages.append({"role": message["role"], "content": message["content"][:2000]})
-        messages.append({"role": "user", "content": question})
-        response = OpenAI(api_key=api_key).chat.completions.create(
-            model=model,
-            messages=messages,
-            max_tokens=500,
-        )
-        answer = response.choices[0].message.content
-        if not answer:
-            raise RuntimeError("The AI service returned an empty response.")
-        if _SPELLED_NUMBER_AMOUNT.search(answer):
-            raise RuntimeError("The AI response included a spelled-out figure that could not be verified against your records. Please ask again or review the Analytics page.")
-        permitted = _context_numbers(context)
-        for token in re.findall(r"(?<![A-Za-z])[-+]?\$?\d[\d,]*(?:\.\d+)?%?", answer):
-            if token.endswith("%"):
-                raise RuntimeError("The AI response included a percentage that could not be verified against your records. Please ask again or review the Analytics page.")
-            number = token.replace("$", "").replace(",", "").replace("%", "")
-            try:
-                value = Decimal(number).normalize()
-            except InvalidOperation:
-                continue
-            if value not in permitted:
-                raise RuntimeError("The AI response included a figure that could not be verified against your records. Please ask again or review the Analytics page.")
-        return answer
-    except RuntimeError:
-        raise
-    except Exception as exc:
-        raise RuntimeError("The AI assistant could not reach the service. Your financial records are unchanged.") from exc
+        raise RuntimeError("The AI assistant is unavailable until GEMINI_API_KEY is configured.")
+    prompt_parts = [
+        "You are LedgerSnap's financial assistant. Answer using only the authoritative business data JSON below. "
+        "Never invent or estimate business facts or figures. If requested information is absent, say it is not "
+        "available in the records. Use exact numeric figures from the data only, use digits, and do not invent "
+        "percentages. Conversation history is context, not a source of financial facts.",
+        "Authoritative business data JSON:\n" + json.dumps(context),
+    ]
+    for message in (history or [])[-10:]:
+        if message.get("role") in ("user", "assistant") and isinstance(message.get("content"), str):
+            prompt_parts.append(
+                "{} (conversation context): {}".format(
+                    message["role"], message["content"][:2000],
+                )
+            )
+    prompt_parts.append("Current user question:\n" + question)
+    answer = generate_text(model, "\n\n".join(prompt_parts), "assistant")
+    if _SPELLED_NUMBER_AMOUNT.search(answer):
+        raise RuntimeError("The AI response included a spelled-out figure that could not be verified against your records. Please ask again or review the Analytics page.")
+    permitted = _context_numbers(context)
+    for token in re.findall(r"(?<![A-Za-z])[-+]?\$?\d[\d,]*(?:\.\d+)?%?", answer):
+        if token.endswith("%"):
+            raise RuntimeError("The AI response included a percentage that could not be verified against your records. Please ask again or review the Analytics page.")
+        number = token.replace("$", "").replace(",", "").replace("%", "")
+        try:
+            value = Decimal(number).normalize()
+        except InvalidOperation:
+            continue
+        if value not in permitted:
+            raise RuntimeError("The AI response included a figure that could not be verified against your records. Please ask again or review the Analytics page.")
+    return answer
 
 
 def _context_numbers(context):
@@ -126,17 +122,16 @@ def _context_numbers(context):
 
 def interpret_transaction(text, api_key, model):
     if not api_key:
-        raise RuntimeError("AI interpretation is unavailable until OPENAI_API_KEY is configured.")
+        raise RuntimeError("AI interpretation is unavailable until GEMINI_API_KEY is configured.")
     try:
-        from openai import OpenAI
-        response = OpenAI(api_key=api_key).chat.completions.create(
-            model=model, response_format={"type": "json_object"},
-            messages=[
-                {"role": "system", "content": 'Extract one transaction as JSON with amount (positive decimal string), kind (income or expense), description, category. Never guess missing amounts; use null.'},
-                {"role": "user", "content": text},
-            ], max_tokens=180,
+        response_text = generate_text(
+            model,
+            'Extract one transaction from the user text as a JSON object with amount (positive decimal string), '
+            'kind ("income" or "expense"), description, and category. Never guess missing amounts; use null. '
+            'Return only the JSON object.\n\nUser text:\n' + text,
+            "transaction interpretation",
         )
-        result = json.loads(response.choices[0].message.content or "{}")
+        result = parse_json_response(response_text)
         if not isinstance(result, dict):
             raise RuntimeError("The AI returned transaction data in an invalid format.")
         if result.get("kind") not in ("income", "expense") or not result.get("amount") or not result.get("description"):

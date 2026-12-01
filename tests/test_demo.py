@@ -165,7 +165,7 @@ def test_demo_assistant_answers_are_session_scoped_and_not_seeded(app, client, m
 
     with app.app_context():
         seed_demo_data()
-    monkeypatch.setitem(app.config, "OPENAI_API_KEY", "test-key")
+    monkeypatch.setitem(app.config, "GEMINI_API_KEY", "test-key")
     def answer_from_db(question, context, api_key, model, history=None):
         assert context["revenue"] == "8450.00"
         assert context["estimated_profit"] == "5175.00"
