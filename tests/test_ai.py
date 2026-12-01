@@ -9,11 +9,13 @@ from services.ai_service import answer_question
 from services.receipt_service import validate_receipt
 
 
-def install_fake_genai(monkeypatch, response_text=None, error=None):
+def install_fake_genai(monkeypatch, response_text=None, error=None, errors=None):
     calls = []
 
     def generate_content(**kwargs):
         calls.append(kwargs)
+        if errors:
+            raise errors.pop(0)
         if error:
             raise error
         return types.SimpleNamespace(text=response_text)
@@ -58,17 +60,74 @@ def test_ai_rejects_unverified_figures(monkeypatch):
 def test_ai_handles_rate_limits_without_logging_secrets(monkeypatch, caplog):
     class RateLimitError(Exception):
         code = 429
+        message = "Service temporarily overloaded; secret-key; Private question; 100.00"
 
+    sleeps = []
+    monkeypatch.setenv("GEMINI_API_KEY", "secret-key")
+    monkeypatch.setattr("services.gemini_service.time.sleep", sleeps.append)
     install_fake_genai(
-        monkeypatch, error=RateLimitError("sensitive provider details and secret-key"),
+        monkeypatch, error=RateLimitError("provider response"),
     )
-    with pytest.raises(RuntimeError, match="rate limit"):
+    with pytest.raises(RuntimeError, match="rate-limiting"):
         answer_question(
             "Private question", {"revenue": "100.00"}, "secret-key", "test-model",
         )
+    assert sleeps == [1, 2]
     assert "secret-key" not in caplog.text
     assert "Private question" not in caplog.text
+    assert "100.00" not in caplog.text
     assert "RateLimitError" in caplog.text
+    assert "Service temporarily overloaded" in caplog.text
+
+
+def test_ai_retries_transient_statuses_with_exponential_backoff(monkeypatch):
+    class TemporaryError(Exception):
+        def __init__(self, status):
+            self.code = status
+            self.message = "temporary provider error"
+
+    calls = install_fake_genai(
+        monkeypatch,
+        response_text="Recorded revenue is $100.00.",
+        errors=[TemporaryError(503), TemporaryError(502)],
+    )
+    sleeps = []
+    monkeypatch.setattr("services.gemini_service.time.sleep", sleeps.append)
+    result = answer_question("Revenue?", {"revenue": "100.00"}, "test-key", "test-model")
+    assert result == "Recorded revenue is $100.00."
+    assert len(calls) == 3
+    assert sleeps == [1, 2]
+
+
+@pytest.mark.parametrize("status", [400, 401, 403, 404])
+def test_ai_does_not_retry_permanent_errors(monkeypatch, status):
+    class PermanentError(Exception):
+        code = status
+        message = "permanent provider error"
+
+    calls = install_fake_genai(monkeypatch, error=PermanentError("failed"))
+    sleeps = []
+    monkeypatch.setattr("services.gemini_service.time.sleep", sleeps.append)
+    with pytest.raises(RuntimeError) as error:
+        answer_question("Revenue?", {"revenue": "100.00"}, "test-key", "test-model")
+    assert len(calls) == 1
+    assert sleeps == []
+    if status == 404:
+        assert "GEMINI_MODEL" in str(error.value)
+
+
+def test_ai_exhausted_gateway_retries_return_helpful_error(monkeypatch):
+    class GatewayError(Exception):
+        code = 504
+        message = "gateway timeout"
+
+    calls = install_fake_genai(monkeypatch, error=GatewayError("timeout"))
+    sleeps = []
+    monkeypatch.setattr("services.gemini_service.time.sleep", sleeps.append)
+    with pytest.raises(RuntimeError, match="temporarily unavailable after several attempts"):
+        answer_question("Revenue?", {"revenue": "100.00"}, "test-key", "test-model")
+    assert len(calls) == 3
+    assert sleeps == [1, 2]
 
 
 def test_ai_handles_empty_gemini_response(monkeypatch):

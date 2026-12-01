@@ -61,22 +61,29 @@ def financial_context(business_id):
 def answer_question(question, context, api_key, model, history=None):
     if not api_key:
         raise RuntimeError("The AI assistant is unavailable until GEMINI_API_KEY is configured.")
+    context_json = json.dumps(context)
     prompt_parts = [
         "You are LedgerSnap's financial assistant. Answer using only the authoritative business data JSON below. "
         "Never invent or estimate business facts or figures. If requested information is absent, say it is not "
         "available in the records. Use exact numeric figures from the data only, use digits, and do not invent "
         "percentages. Conversation history is context, not a source of financial facts.",
-        "Authoritative business data JSON:\n" + json.dumps(context),
+        "Authoritative business data JSON:\n" + context_json,
     ]
+    sensitive_values = [question, context_json]
+    sensitive_values.extend(_sensitive_strings(context))
     for message in (history or [])[-10:]:
         if message.get("role") in ("user", "assistant") and isinstance(message.get("content"), str):
+            sensitive_values.append(message["content"][:2000])
             prompt_parts.append(
                 "{} (conversation context): {}".format(
                     message["role"], message["content"][:2000],
                 )
             )
     prompt_parts.append("Current user question:\n" + question)
-    answer = generate_text(model, "\n\n".join(prompt_parts), "assistant")
+    answer = generate_text(
+        model, "\n\n".join(prompt_parts), "assistant",
+        sensitive_values=sensitive_values,
+    )
     if _SPELLED_NUMBER_AMOUNT.search(answer):
         raise RuntimeError("The AI response included a spelled-out figure that could not be verified against your records. Please ask again or review the Analytics page.")
     permitted = _context_numbers(context)
@@ -91,6 +98,24 @@ def answer_question(question, context, api_key, model, history=None):
         if value not in permitted:
             raise RuntimeError("The AI response included a figure that could not be verified against your records. Please ask again or review the Analytics page.")
     return answer
+
+
+def _sensitive_strings(value):
+    if isinstance(value, dict):
+        return [
+            str(item)
+            for key, child in value.items()
+            for item in (key, *_sensitive_strings(child))
+        ]
+    if isinstance(value, (list, tuple)):
+        return [
+            item
+            for child in value
+            for item in _sensitive_strings(child)
+        ]
+    if value is None:
+        return []
+    return [str(value)]
 
 
 def _context_numbers(context):
@@ -130,6 +155,7 @@ def interpret_transaction(text, api_key, model):
             'kind ("income" or "expense"), description, and category. Never guess missing amounts; use null. '
             'Return only the JSON object.\n\nUser text:\n' + text,
             "transaction interpretation",
+            sensitive_values=[text],
         )
         result = parse_json_response(response_text)
         if not isinstance(result, dict):
