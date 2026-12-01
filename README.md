@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # LedgerSnap
 
 LedgerSnap is a Flask application for small-business transaction tracking, receipt review, inventory, budgets, analytics, and an optional AI assistant. It uses SQLite by default and stores amounts with SQL `NUMERIC` values and Python `Decimal` calculations.
@@ -78,3 +79,6 @@ Then open [http://localhost:8000](http://localhost:8000). Provide `OPENAI_API_KE
 6. Apply an appropriate production database backup/retention policy and verify cookie/TLS settings after deployment.
 
 The app does not bundle a payment service or cloud file-storage integration. SQLite and the local upload directory are suitable for development, not multi-instance production operation.
+=======
+# LedgerSnap
+>>>>>>> 9326e6fc2d055efd8dad37cb5262ad9a81385192
