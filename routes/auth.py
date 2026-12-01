@@ -86,14 +86,16 @@ def login():
 
 @bp.post("/demo")
 def demo_login():
-    from demo_data import seed_demo_data
-
-    try:
-        seed_demo_data()
-    except RuntimeError as exc:
-        flash(str(exc), "error")
-        return redirect(url_for("auth.login"))
     user = User.query.join(Business).filter(Business.is_demo.is_(True)).first()
+    if not user:
+        from demo_data import seed_demo_data
+
+        try:
+            seed_demo_data()
+        except RuntimeError as exc:
+            flash(str(exc), "error")
+            return redirect(url_for("auth.login"))
+        user = User.query.join(Business).filter(Business.is_demo.is_(True)).first()
     if not user:
         flash("The demo workspace has not been seeded yet. Please try again later.", "error")
         return redirect(url_for("auth.login"))

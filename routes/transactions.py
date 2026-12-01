@@ -9,7 +9,7 @@ from flask_login import current_user
 
 from extensions import db
 from models import Transaction
-from routes.helpers import business_required, demo_write_blocked, money_value, parse_date
+from routes.helpers import business_required, money_value, parse_date
 
 bp = Blueprint("transactions", __name__, url_prefix="/transactions")
 CATEGORIES = ["Sales", "Services", "Supplies", "Rent", "Payroll", "Marketing", "Travel", "Utilities", "Other"]
@@ -48,8 +48,6 @@ def index():
 @bp.post("/save")
 @business_required
 def save():
-    if demo_write_blocked():
-        return redirect(url_for("transactions.index"))
     transaction_id = request.form.get("id")
     transaction = owned_transaction(transaction_id) if transaction_id else Transaction()
     try:
@@ -76,8 +74,6 @@ def save():
 @bp.post("/<int:transaction_id>/delete")
 @business_required
 def delete(transaction_id):
-    if demo_write_blocked():
-        return redirect(url_for("transactions.index"))
     db.session.delete(owned_transaction(transaction_id))
     db.session.commit()
     flash("Transaction deleted.", "success")
@@ -120,8 +116,6 @@ def daily_upload():
 @bp.post("/daily-confirm")
 @business_required
 def daily_confirm():
-    if demo_write_blocked():
-        return redirect(url_for("transactions.index"))
     try:
         rows = json.loads(request.form.get("rows", "[]"))
         if not isinstance(rows, list) or not rows or len(rows) > 500:

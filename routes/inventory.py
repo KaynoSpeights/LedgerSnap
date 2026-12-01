@@ -6,7 +6,7 @@ from flask_login import current_user
 
 from extensions import db
 from models import InventoryItem, InventoryMovement, Transaction
-from routes.helpers import business_required, demo_write_blocked, money_value
+from routes.helpers import business_required, money_value
 
 bp = Blueprint("inventory", __name__, url_prefix="/inventory")
 
@@ -30,8 +30,6 @@ def index():
 @bp.post("/save")
 @business_required
 def save():
-    if demo_write_blocked():
-        return redirect(url_for("inventory.index"))
     item_id = request.form.get("id")
     item = owned_item(item_id) if item_id else InventoryItem()
     try:
@@ -57,8 +55,6 @@ def save():
 @bp.post("/<int:item_id>/movement")
 @business_required
 def movement(item_id):
-    if demo_write_blocked():
-        return redirect(url_for("inventory.index"))
     item = owned_item(item_id)
     try:
         kind = request.form.get("kind")
@@ -99,8 +95,6 @@ def movement(item_id):
 @bp.post("/<int:item_id>/delete")
 @business_required
 def delete(item_id):
-    if demo_write_blocked():
-        return redirect(url_for("inventory.index"))
     db.session.delete(owned_item(item_id))
     db.session.commit()
     flash("Inventory item deleted.", "success")

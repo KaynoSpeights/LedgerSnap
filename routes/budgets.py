@@ -5,7 +5,7 @@ from flask_login import current_user
 
 from extensions import db
 from models import Budget
-from routes.helpers import business_required, demo_write_blocked, money_value
+from routes.helpers import business_required, money_value
 from services.financial_service import budget_status
 
 bp = Blueprint("budgets", __name__, url_prefix="/budgets")
@@ -26,8 +26,6 @@ def index():
 @bp.post("/save")
 @business_required
 def save():
-    if demo_write_blocked():
-        return redirect(url_for("budgets.index"))
     month = request.form.get("month", "")
     try:
         date.fromisoformat(month + "-01")

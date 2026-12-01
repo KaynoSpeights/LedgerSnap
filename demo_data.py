@@ -50,6 +50,7 @@ def seed_demo_data(reset=False):
         raise RuntimeError("The reserved demo email is already used by a non-demo account; no user data was changed.")
 
     business = user.business if user else None
+    created = business is None
     if business is None:
         user = User(email=DEMO_EMAIL, display_name="Jordan Williams")
         user.set_password(secrets.token_urlsafe(40))
@@ -63,7 +64,7 @@ def seed_demo_data(reset=False):
         user.business = business
         db.session.add(user)
         db.session.flush()
-    else:
+    elif reset:
         business.name = DEMO_BUSINESS
         business.currency = "USD"
         business.business_type = "Service-Based Business"
@@ -72,34 +73,24 @@ def seed_demo_data(reset=False):
         user.display_name = "Jordan Williams"
 
     existing_transactions = Transaction.query.filter_by(business_id=business.id).count()
-    if existing_transactions == 32 and not reset:
+    if not created and not reset:
         start, end = month_bounds()
         current = totals(business.id, start, end)
         budget_rows = budget_status(business.id)
         remaining = sum((row["remaining"] for row in budget_rows), Decimal("0.00"))
         budget_total = sum((row["budget"].amount for row in budget_rows), Decimal("0.00"))
-        ready = (
-            current["income"] == _money("8450.00")
-            and current["expense"] == _money("3275.00")
-            and budget_total == _money("4000.00")
-            and remaining == _money("725.00")
-            and len(budget_rows) == 6
-            and Receipt.query.filter_by(business_id=business.id, is_demo_sample=True).count() == 4
-            and InventoryItem.query.filter_by(business_id=business.id).count() == 6
-        )
-        if ready:
-            return {
-                "business_id": business.id,
-                "user_id": user.id,
-                "transaction_count": existing_transactions,
-                "month": start.strftime("%Y-%m"),
-                "revenue": current["income"],
-                "expenses": current["expense"],
-                "profit": current["profit"],
-                "budget": budget_total,
-                "remaining_budget": remaining,
-                "reset": False,
-            }
+        return {
+            "business_id": business.id,
+            "user_id": user.id,
+            "transaction_count": existing_transactions,
+            "month": start.strftime("%Y-%m"),
+            "revenue": current["income"],
+            "expenses": current["expense"],
+            "profit": current["profit"],
+            "budget": budget_total,
+            "remaining_budget": remaining,
+            "reset": False,
+        }
 
     _reset_business(business)
     db.session.flush()

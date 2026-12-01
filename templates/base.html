@@ -33,9 +33,9 @@
     </div>
   </aside>
   <main class="main-content">
-    <header class="topbar"><button class="mobile-menu" id="menuToggle" aria-label="Toggle navigation">☰</button><div class="breadcrumb">Workspace <span>/</span> {% block breadcrumb %}Overview{% endblock %}</div><div class="topbar-right"><span class="live-dot"></span><span>{{ "Demo data · read only" if business.is_demo else "All changes saved" }}</span><span class="topbar-avatar">{{ current_user.email[:1]|upper }}</span></div></header>
+    <header class="topbar"><button class="mobile-menu" id="menuToggle" aria-label="Toggle navigation">☰</button><div class="breadcrumb">Workspace <span>/</span> {% block breadcrumb %}Overview{% endblock %}</div><div class="topbar-right"><span class="live-dot"></span><span>{{ "Demo data · changes saved" if business.is_demo else "All changes saved" }}</span><span class="topbar-avatar">{{ current_user.email[:1]|upper }}</span></div></header>
     <div class="page-wrap">
-      {% if business.is_demo %}<div class="demo-banner"><span class="demo-banner-mark">✳</span><div><b>DEMO WORKSPACE · FICTIONAL DATA</b><span>Green Leaf Beauty Studio is a read-only sample business. Changes are disabled to preserve the demo dataset.</span></div><a href="{{ url_for('auth.register') }}">Create your own workspace →</a></div>{% endif %}
+      {% if business.is_demo %}<div class="demo-banner"><span class="demo-banner-mark">✳</span><div><b>DEMO WORKSPACE · FICTIONAL DATA</b><span>This is a shared sample business. Explore and edit it; changes are visible to other demo visitors and can be reset.</span></div><a href="{{ url_for('auth.register') }}">Create your own workspace →</a></div>{% endif %}
       {% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}<div class="flash-stack">{% for category, message in messages %}<div class="flash flash-{{ category }}">{{ message }}<button aria-label="Dismiss" onclick="this.parentElement.remove()">×</button></div>{% endfor %}</div>{% endif %}{% endwith %}
       {% block content %}{% endblock %}
     </div>

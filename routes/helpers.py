@@ -2,7 +2,7 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 from functools import wraps
 
-from flask import abort, flash, redirect, url_for
+from flask import abort, redirect, url_for
 from flask_login import current_user, login_required
 
 
@@ -14,13 +14,6 @@ def business_required(view):
             abort(403)
         return view(*args, **kwargs)
     return wrapped
-
-
-def demo_write_blocked():
-    if current_user.business and current_user.business.is_demo:
-        flash("The demo workspace is read-only. Sign up to create and save your own business records.", "warning")
-        return True
-    return False
 
 
 def money_value(value, allow_zero=False):

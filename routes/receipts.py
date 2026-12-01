@@ -10,7 +10,7 @@ from werkzeug.utils import secure_filename
 
 from extensions import db
 from models import Receipt, Transaction
-from routes.helpers import business_required, demo_write_blocked, money_value, parse_date
+from routes.helpers import business_required, money_value, parse_date
 from services.receipt_service import validate_receipt, extract_receipt
 
 bp = Blueprint("receipts", __name__, url_prefix="/receipts")
@@ -35,8 +35,6 @@ def detail(receipt_id):
 @bp.post("/upload")
 @business_required
 def upload():
-    if demo_write_blocked():
-        return redirect(url_for("receipts.index"))
     uploaded = request.files.get("file")
     try:
         if not uploaded or not uploaded.filename:
@@ -67,8 +65,6 @@ def upload():
 @bp.post("/confirm")
 @business_required
 def confirm():
-    if demo_write_blocked():
-        return redirect(url_for("receipts.index"))
     stored = request.form.get("stored", "")
     if (
         not stored

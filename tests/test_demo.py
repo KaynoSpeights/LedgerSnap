@@ -1,3 +1,4 @@
+import io
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -48,18 +49,31 @@ def test_demo_seed_matches_financial_targets_and_is_repeatable(app):
             if transaction.transaction_date >= start:
                 transaction.transaction_date = prior_month_end
         db.session.commit()
-        refreshed = seed_demo_data()
+        untouched = seed_demo_data()
         refreshed_totals = totals(business.id, start)
-        assert refreshed["transaction_count"] == 32
+        assert untouched["transaction_count"] == 32
+        assert untouched["reset"] is False
+        assert refreshed_totals["income"] == Decimal("0.00")
+        restored = seed_demo_data(reset=True)
+        assert restored["reset"] is True
+        refreshed_totals = totals(business.id, start)
         assert refreshed_totals["income"] == Decimal("8450.00")
         assert refreshed_totals["expense"] == Decimal("3275.00")
 
 
-def test_demo_button_logs_in_and_account_is_read_only(app, client):
+def test_signed_out_root_redirects_to_login_and_demo_button_is_at_card_bottom(client):
+    root = client.get("/")
+    assert root.status_code == 302
+    assert root.headers["Location"].endswith("/login")
+    login = client.get("/login")
+    assert login.status_code == 200
+    assert login.data.index(b"Create an account") < login.data.index(b"Explore Demo Account")
+
+
+def test_demo_workspace_is_writable_shared_and_persistent(app, client, tmp_path):
     with app.app_context():
         seed_demo_data()
         business_id = Business.query.filter_by(is_demo=True).one().id
-        original_count = Transaction.query.filter_by(business_id=business_id).count()
 
     login_response = client.post("/demo")
     assert login_response.status_code == 302
@@ -68,28 +82,80 @@ def test_demo_button_logs_in_and_account_is_read_only(app, client):
         assert client.get(path).status_code == 200
 
     client.post("/transactions/save", data={
-        "kind": "income", "description": "Attempted demo edit", "category": "Sales",
+        "kind": "income", "description": "Visitor-created demo income", "category": "Sales",
         "amount": "500", "transaction_date": date.today().isoformat(),
     })
+    with app.app_context():
+        editable_transaction = Transaction.query.filter_by(
+            business_id=business_id, description="Visitor-created demo income",
+        ).one()
+        editable_id = editable_transaction.id
+    client.post("/transactions/save", data={
+        "id": str(editable_id), "kind": "income", "description": "Updated demo income",
+        "category": "Sales", "amount": "600", "transaction_date": date.today().isoformat(),
+    })
     client.post("/inventory/save", data={
-        "name": "Attempted new item", "quantity": "10", "low_stock_threshold": "1",
-        "unit_cost": "2", "category": "Supplies",
+        "name": "Demo playground item", "quantity": "10", "low_stock_threshold": "1",
+        "unit_cost": "2", "category": "Supplies", "unit": "units",
     })
     with app.app_context():
-        existing_transaction_id = Transaction.query.filter_by(business_id=business_id).first().id
-        existing_item_id = InventoryItem.query.filter_by(business_id=business_id).first().id
-    client.post("/transactions/{}/delete".format(existing_transaction_id))
-    client.post("/receipts/upload", data={})
-    client.post("/inventory/{}/movement".format(existing_item_id), data={"kind": "sale", "quantity": "1", "sale_amount": "10.00"})
-    client.post("/budgets/save", data={"category": "Sales", "amount": "200", "month": date.today().strftime("%Y-%m")})
-    client.post("/settings/", data={"name": "Changed Demo", "currency": "CAD"})
+        item = InventoryItem.query.filter_by(
+            business_id=business_id, name="Demo playground item",
+        ).one()
+        item_id = item.id
+    client.post("/inventory/{}/movement".format(item_id), data={
+        "kind": "used", "quantity": "2", "note": "Demo test movement",
+    })
+    with app.app_context():
+        assert db.session.get(InventoryItem, item_id).quantity == Decimal("8.00")
+    client.post("/inventory/{}/delete".format(item_id))
+    month = date.today().strftime("%Y-%m")
+    client.post("/budgets/save", data={
+        "category": "Visitor Budget", "amount": "200", "month": month,
+    })
+    client.post("/settings/", data={"name": "Shared Test Studio", "currency": "CAD"})
+
+    app.config["UPLOAD_FOLDER"] = str(tmp_path)
+    upload_response = client.post("/receipts/upload", data={
+        "file": (io.BytesIO(b"%PDF-1.4 demo receipt"), "visitor-receipt.pdf"),
+    }, content_type="multipart/form-data")
+    assert upload_response.status_code == 200
+    with client.session_transaction() as session:
+        stored_receipt = session["pending_receipt"]
+    confirm_response = client.post("/receipts/confirm", data={
+        "stored": stored_receipt, "original": "visitor-receipt.pdf",
+        "supplier": "Demo Supplier", "category": "Supplies",
+        "total": "18.25", "tax": "1.25", "receipt_date": date.today().isoformat(),
+        "extracted_data": "{}",
+    })
+    assert confirm_response.status_code == 302
+
     with app.app_context():
         business = db.session.get(Business, business_id)
-        assert business.name == "Green Leaf Beauty Studio"
-        assert business.currency == "USD"
-        assert Transaction.query.filter_by(business_id=business_id).count() == original_count
-        assert InventoryItem.query.filter_by(business_id=business_id).count() == 6
-        assert Budget.query.filter_by(business_id=business_id).count() == 6
+        assert business.name == "Shared Test Studio"
+        assert business.currency == "CAD"
+        assert Transaction.query.filter_by(
+            business_id=business_id, id=editable_id,
+        ).one().description == "Updated demo income"
+        assert Budget.query.filter_by(
+            business_id=business_id, category="Visitor Budget", month=month,
+        ).one().amount == Decimal("200.00")
+        assert InventoryItem.query.filter_by(
+            business_id=business_id, name="Demo playground item",
+        ).count() == 0
+        assert Receipt.query.filter_by(
+            business_id=business_id, supplier="Demo Supplier",
+        ).count() == 1
+
+    second_visitor = app.test_client()
+    second_visitor.post("/demo")
+    assert b"Updated demo income" in second_visitor.get("/transactions/").data
+    assert b"Shared Test Studio" in second_visitor.get("/settings/").data
+    second_visitor.post("/transactions/{}/delete".format(editable_id))
+    with app.app_context():
+        assert Transaction.query.filter_by(
+            business_id=business_id, id=editable_id,
+        ).count() == 0
 
 
 def test_demo_visitor_can_open_registration_page(client, app):

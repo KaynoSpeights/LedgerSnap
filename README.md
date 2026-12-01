@@ -56,7 +56,7 @@ Create the fictional Green Leaf Beauty Studio demo account and its sample transa
 python seed_demo.py
 ```
 
-The login page's **Explore Demo Account** button ensures the demo dataset is seeded, then signs visitors directly into it. If the calendar month has changed, it refreshes only the demo records so current-month metrics remain representative. The demo is read-only for financial changes so visitors cannot overwrite the seeded records. Assistant example prompts are suggestions only; responses require `GEMINI_API_KEY` and are generated from the current demo database records. Demo chat history is isolated per browser session and removed when visitors log out or reset the demo. Seeded receipt entries are clearly identified as fictional samples and are not represented as AI-processed uploads.
+The site root sends signed-out visitors to the login page, where **Explore Demo Account** is the final option at the bottom of the login card. The demo is a shared, writable fictional business: edits made by a visitor are saved and visible to other demo visitors. Running `python seed_demo.py` again leaves an existing demo workspace untouched; `python seed_demo.py --reset` restores its original sample data. Assistant example prompts are suggestions only; responses require `GEMINI_API_KEY` and are generated from the current demo database records. Demo chat history is isolated per browser session and removed when visitors log out or reset the demo. Seeded receipt entries are clearly identified as fictional samples and are not represented as AI-processed uploads.
 
 Reset just the demo business to its baseline dataset with:
 
@@ -64,7 +64,7 @@ Reset just the demo business to its baseline dataset with:
 python seed_demo.py --reset
 ```
 
-Both commands leave all non-demo users and their records untouched. Seeding is repeatable and does not add duplicate sample records.
+Resetting only changes the dedicated demo business and leaves all non-demo users and their records untouched. Initial seeding is repeatable and does not add duplicate sample records.
 
 ## Docker
 
