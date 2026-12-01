@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Review receipt{% endblock %}
+{% block breadcrumb %}<a href="{{ url_for('receipts.index') }}">Receipt auditor</a> / Review{% endblock %}
+{% block content %}
+<div class="page-heading"><div class="eyebrow">HUMAN-IN-THE-LOOP REVIEW</div><h1>Review receipt details</h1><p class="muted">Check the extracted information, make corrections, and confirm before the expense is recorded.</p></div>
+{% if error %}<div class="flash flash-error">{{ error }}</div>{% endif %}
+<section class="panel receipt-review"><div class="review-file"><span class="receipt-file-icon">▤</span><div><b>{{ original }}</b><small>{{ "AI extraction complete — please verify each field." if extracted else "Enter receipt details manually." }}</small></div><span class="review-badge">Pending confirmation</span></div>
+<form action="{{ url_for('receipts.confirm') }}" method="post" class="form-grid"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="stored" value="{{ stored }}"><input type="hidden" name="original" value="{{ original }}"><input type="hidden" name="extracted_data" value='{{ extracted|tojson }}'>
+<div class="form-row"><label>Supplier<input name="supplier" value="{{ extracted.get('supplier') or '' }}" placeholder="Supplier name"></label><label>Category<input name="category" value="{{ extracted.get('category') or 'Supplies' }}" required></label></div>
+<div class="form-row"><label>Total ({{ business.currency }})<input name="total" type="number" min=".01" step=".01" value="{{ extracted.get('total') or '' }}" required></label><label>Tax ({{ business.currency }})<input name="tax" type="number" min="0" step=".01" value="{{ extracted.get('tax') or '' }}" placeholder="Optional"></label><label>Date<input name="receipt_date" type="date" value="{{ extracted.get('date') or today }}" required></label></div>
+{% if extracted.get('items') %}<div class="extracted-items"><b>Items detected</b><ul>{% for item in extracted.get('items') %}<li>{{ item }}</li>{% endfor %}</ul></div>{% endif %}
+<div class="review-footer"><a href="{{ url_for('receipts.index') }}" class="button button-secondary">Cancel</a><button class="button button-primary">Confirm &amp; save expense</button></div></form></section>
+{% endblock %}

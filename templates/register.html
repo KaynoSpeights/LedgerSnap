@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Create account{% endblock %}
+{% block auth_content %}
+<div class="auth-card">
+  <a class="brand auth-brand" href="{{ url_for('auth.register') }}"><span class="brand-mark">L</span><span>ledger<span class="brand-light">snap</span></span></a>
+  <div class="auth-eyebrow">YOUR BUSINESS, IN FOCUS</div><h1>Start with clarity.</h1><p class="muted">Create a secure workspace for your business finances.</p>
+  <form method="post" class="form-stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Business name<input name="business_name" autocomplete="organization" placeholder="Acme Studio" required maxlength="120"></label>
+    <label>Email address<input name="email" type="email" autocomplete="email" placeholder="you@business.com" required></label>
+    <label>Password<input name="password" type="password" autocomplete="new-password" placeholder="At least 8 characters" required minlength="8"></label>
+    <button class="button button-primary button-wide">Create workspace <span>→</span></button>
+  </form>
+  <p class="auth-switch">Already have an account? <a href="{{ url_for('auth.login') }}">Sign in</a></p>
+</div>
+{% endblock %}

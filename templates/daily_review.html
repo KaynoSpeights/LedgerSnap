@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}Review daily upload{% endblock %}
+{% block breadcrumb %}<a href="{{ url_for('transactions.index') }}">Transactions</a> / Review upload{% endblock %}
+{% block content %}
+<div class="page-heading"><div class="eyebrow">CHECK BEFORE SAVING</div><h1>Review daily transactions</h1><p class="muted">Edit any details below. The calculated net total updates as you make changes.</p></div>
+<section class="panel review-panel"><form action="{{ url_for('transactions.daily_confirm') }}" method="post" id="dailyReviewForm"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="rows" id="reviewRows"><div class="table-wrap"><table><thead><tr><th>DATE</th><th>DESCRIPTION</th><th>TYPE</th><th>CATEGORY</th><th>AMOUNT</th><th></th></tr></thead><tbody id="reviewBody"></tbody></table></div><div class="review-footer"><span id="reviewTotal">Python-calculated net total: {{ business.currency }} {{ "%.2f"|format(total) }}</span><div class="button-group"><a href="{{ url_for('transactions.index') }}" class="button button-secondary">Cancel</a><button class="button button-primary">Confirm and save all</button></div></div></form></section>
+{% endblock %}
+{% block scripts %}<script>window.dailyReviewRows={{ rows|tojson }};window.currency={{ business.currency|tojson }};window.dailyTotalUrl={{ url_for('transactions.daily_total')|tojson }};</script><script src="{{ url_for('static', filename='js/transactions.js') }}"></script>{% endblock %}

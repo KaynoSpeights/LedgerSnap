@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block auth_content %}
+<div class="auth-card">
+  <a class="brand auth-brand" href="{{ url_for('auth.login') }}"><span class="brand-mark">L</span><span>ledger<span class="brand-light">snap</span></span></a>
+  <div class="auth-eyebrow">WELCOME BACK</div><h1>Good to see you.</h1><p class="muted">Sign in to your business workspace.</p>
+  <form method="post" class="form-stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Email address<input name="email" type="email" autocomplete="email" placeholder="you@business.com" required></label>
+    <label>Password<input name="password" type="password" autocomplete="current-password" placeholder="Your password" required></label>
+    <button class="button button-primary button-wide">Sign in <span>→</span></button>
+  </form>
+  <div class="auth-divider"><span>OR</span></div>
+  <form method="post" action="{{ url_for('auth.demo_login') }}" class="demo-login-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="button button-demo button-wide"><span class="demo-sparkle">✳</span>Explore Demo Account <span>→</span></button>
+    <p>Try Ledger Snap without signing up.</p>
+  </form>
+  <p class="auth-switch">New to LedgerSnap? <a href="{{ url_for('auth.register') }}">Create an account</a></p>
+</div>
+{% endblock %}

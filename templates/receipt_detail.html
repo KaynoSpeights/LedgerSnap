@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Receipt details{% endblock %}
+{% block breadcrumb %}<a href="{{ url_for('receipts.index') }}">Receipt auditor</a> / Details{% endblock %}
+{% block content %}
+<div class="page-heading heading-row"><div><div class="eyebrow">RECEIPT RECORD</div><h1>{{ receipt.supplier or receipt.original_name }}</h1><p class="muted">Receipt information linked to its recorded transaction.</p></div><a class="button button-secondary" href="{{ url_for('receipts.index') }}">← Back to receipts</a></div>
+{% if receipt.is_demo_sample %}<div class="demo-receipt-disclaimer"><b>FICTIONAL DEMO SAMPLE</b><span>This sample record was seeded for product exploration. It was not uploaded or processed by AI.</span></div>{% endif %}
+<section class="panel receipt-review"><div class="review-file"><span class="receipt-file-icon">▤</span><div><b>{{ receipt.original_name }}</b><small>{{ "Demonstration sample · not AI-extracted" if receipt.is_demo_sample else "Saved receipt record" }}</small></div><span class="review-badge">{{ "DEMO SAMPLE" if receipt.is_demo_sample else "Saved" }}</span></div>
+<div class="receipt-detail-grid">
+  <div><small>SUPPLIER</small><b>{{ receipt.supplier or "Not provided" }}</b></div>
+  <div><small>DATE</small><b>{{ receipt.receipt_date.strftime("%B %d, %Y") if receipt.receipt_date else "Not provided" }}</b></div>
+  <div><small>TOTAL</small><b>{{ business.currency }} {{ "%.2f"|format(receipt.total) if receipt.total is not none else "Not provided" }}</b></div>
+  <div><small>TAX</small><b>{{ business.currency }} {{ "%.2f"|format(receipt.tax) if receipt.tax is not none else "Not provided" }}</b></div>
+  <div><small>LINKED TRANSACTION</small><b>{{ receipt.transaction.description if receipt.transaction else "No linked transaction" }}</b></div>
+  <div><small>RECORD TYPE</small><b>{{ "Fictional seeded sample" if receipt.is_demo_sample else "Uploaded receipt" }}</b></div>
+</div>
+{% if receipt.extracted_data and receipt.extracted_data.get("items") %}<div class="extracted-items"><b>{{ "Example line items (seeded sample)" if receipt.is_demo_sample else "Extracted line items" }}</b><ul>{% for item in receipt.extracted_data.get("items", []) %}<li>{{ item }}</li>{% endfor %}</ul></div>{% endif %}
+</section>
+{% endblock %}
